@@ -51,7 +51,7 @@ export default function Add() {
     "💡","💧","💳","📱","🐶",
     "🎉","⭐","🎮","🏖️","✈️"
   ];
-
+// teste git
   const route = useRoute<any>();
   const navigation = useNavigation<any>();  
   
