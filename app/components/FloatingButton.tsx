@@ -1,13 +1,25 @@
 import { TouchableOpacity, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 
-export default function FloatingButton() {
+type Props = {
+  onPress?: () => void;
+};
+
+export default function FloatingButton({ onPress }: Props) {
   const router = useRouter();
+
+  function handlePress() {
+    if (onPress) {
+      onPress();
+    } else {
+      router.push('/add');
+    }
+  }
 
   return (
     <TouchableOpacity
       style={styles.button}
-      onPress={() => router.push('/add')}
+      onPress={handlePress}
     >
       <Text style={styles.plus}>＋</Text>
     </TouchableOpacity>

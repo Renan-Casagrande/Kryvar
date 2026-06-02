@@ -1,31 +1,44 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useState, ReactNode, useEffect } from 'react';
+import { STORAGE_KEYS } from "../helpers/storageKeys";
+import { cancelarNotificacoes } from "../helpers/notificacoes";
 
 export type Evento = {
-  id: number;
+  id: string;
   nome: string;
-  tipo: string;
+  apelido?: string;
+  tipo: "aniversario" | "casamento" | "financiamento" | "conta_mensal" | "ciclo" | "outro";
   icone?: string;
+
   data?: string;
   dataInicio?: string;
   dataFinal?: string;
+
+  duracaoCiclo?: number; 
+  duracaoPeriodo?: number;
+  dataUltimaOcorrencia?: string;
+
   valor?: string;
   diaVencimento?: string;
-  observacoes?: string;
+  observacoes?: string;  
+
+  notificacoesAgendadas?: boolean;
 };
 
 type EventosContextType = {
   eventos: Evento[];
   adicionarEvento: (evento: Evento) => void;
-  excluirEvento: (evento: Evento) => void;
+  excluirEvento: (evento: Evento) => Promise<void>;
   editarEvento: (evento: Evento) => void;
+  limparEventos: () => void;
 };
 
 export const EventosContext = createContext<EventosContextType>({
   eventos: [],
   adicionarEvento: () => {},
-  excluirEvento: () => {},
+  excluirEvento: async () => {},
   editarEvento: () => {},
+  limparEventos: () => {},
 });
 
 export function EventosProvider({ children }: { children: ReactNode }) {
@@ -34,61 +47,53 @@ export function EventosProvider({ children }: { children: ReactNode }) {
 
   // Carrega os eventos salvos ao abrir o app
   useEffect(() => {
-    async function loadEventos() {
+    (async () => {
       try {
-        const json = await AsyncStorage.getItem('@datas_importantes:eventos');
-        if (json) {
-          const parsed = JSON.parse(json);
-          setEventos(parsed);
-          console.log("Eventos carregados do AsyncStorage:", parsed.length);
-        }
+        const json = await AsyncStorage.getItem(STORAGE_KEYS.EVENTOS);
+        console.log("🔥 STORAGE KEY:", STORAGE_KEYS.EVENTOS);
+        console.log("🔥 STORAGE VALUE:", json);
+        if (json) setEventos(JSON.parse(json));
       } catch (err) {
-        console.error("Erro ao carregar eventos:", err);
+        console.error(err);
       } finally {
         setIsLoaded(true);
       }
-    }
-    loadEventos();
+    })();
   }, []);
 
   // Salva toda vez que a lista mudar (adicionar, editar, excluir)
   useEffect(() => {
-    if (!isLoaded) return; // não salva antes de carregar
+    if (!isLoaded) return;
 
-    async function saveEventos() {
-      try {
-        const json = JSON.stringify(eventos);
-        await AsyncStorage.setItem('@datas_importantes:eventos', json);
-        console.log("Eventos salvos no AsyncStorage:", eventos.length);
-      } catch (err) {
-        console.error("Erro ao salvar eventos:", err);
-      }
-    }
-    saveEventos();
+    AsyncStorage.setItem(
+      STORAGE_KEYS.EVENTOS,
+      JSON.stringify(eventos)
+    ).catch(err => console.error("Erro ao salvar eventos:", err));
   }, [eventos, isLoaded]);
 
-  function adicionarEvento(evento: Evento) {
+  const adicionarEvento = (evento: Evento) => {
     setEventos(prev => [...prev, evento]);
-  }
+  };
 
-  function excluirEvento(evento: Evento) {
+  const excluirEvento = async (evento: Evento) => {
+    await cancelarNotificacoes(evento.id);
+
     setEventos(prev => prev.filter(e => e.id !== evento.id));
-  }
+  };
 
-  function editarEvento(eventoAtualizado: Evento) {
+  const editarEvento = (eventoAtualizado: Evento) => {
     setEventos(prev =>
       prev.map(e => (e.id === eventoAtualizado.id ? eventoAtualizado : e))
     );
-  }
+  };
+
+  const limparEventos = () => {
+    setEventos([]);
+  };
 
   return (
     <EventosContext.Provider
-      value={{
-        eventos,
-        adicionarEvento,
-        excluirEvento,
-        editarEvento,
-      }}
+      value={{ eventos, adicionarEvento, excluirEvento, editarEvento, limparEventos }}
     >
       {children}
     </EventosContext.Provider>

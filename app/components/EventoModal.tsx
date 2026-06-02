@@ -1,4 +1,4 @@
-import { Modal, View, Text, TouchableOpacity, StyleSheet, TouchableWithoutFeedback, Alert } from "react-native";
+import { Modal, View, Text, TouchableOpacity, StyleSheet, Alert, Linking } from "react-native";
 import { diasAteProximaData, tempoDecorrido, diasAteProximoVencimento } from "../../helpers/dateUtils";
 import { Evento } from "../../context/EventosContext";
 
@@ -24,13 +24,23 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
         {
           text: "Apagar",
           style: "destructive",
-          onPress: () => {
+          onPress: async () => {            
             onDelete?.(evento);
             onClose();
-          },
+          }
         },
       ]
     );
+  }
+
+  function enviarMensagem() {
+    if (!evento) return;
+
+    const mensagem = `Feliz aniversário ${evento.nome}! 🎉🎂`;
+
+    const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+
+    Linking.openURL(url);
   }
 
   return (
@@ -55,11 +65,12 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
           </View>
 
           <Text style={styles.tipo}>
-            {evento.tipo === "conta_mensal" && "Conta mensal"}
+            {evento.tipo === "conta_mensal" && "Conta Mensal"}
             {evento.tipo === "casamento" && "Casamento"}
             {evento.tipo === "aniversario" && "Aniversário"}
             {evento.tipo === "financiamento" && "Financiamento"}
             {evento.tipo === "outro" && "Outro"}
+            {evento.tipo === "ciclo" && "Ciclo"}
           </Text>
 
           <Text style={{ fontSize: 30, textAlign: "center", marginBottom: 20 }}>
@@ -68,11 +79,12 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
               (evento.tipo === "casamento" && "💍") ||
               (evento.tipo === "financiamento" && "🏦") ||
               (evento.tipo === "conta_mensal" && "🧾") ||
+              (evento.tipo === "ciclo" && "🔄") ||
               "📌"}
           </Text>
 
 
-            {/* 🎂 EVENTOS / CASAMENTO / OUTROS */}
+            {/* 🎂 EVENTOS / CASAMENTO / OUTROS / CICLO*/}
             {evento.data && evento.tipo !== "conta_mensal" && (() => {
               const hoje = new Date();
               const dataOriginal = new Date(evento.data);
@@ -91,6 +103,7 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
               if (!ehFuturo && (evento.tipo === "casamento" || evento.tipo === "outro")) {
                 const tempo = tempoDecorrido(evento.data);
 
+                // Para casamento, exibe "X anos de casados" ou "X meses de casados"
                 if (evento.tipo === "casamento") {
                   if (tempo.anos > 0) {
                     textoTempo = `${tempo.anos} ${tempo.anos === 1 ? "ano" : "anos"} de casados`;
@@ -101,6 +114,7 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
                   }
                 }
 
+                // Para "outro", exibe "X anos de [nome do evento]" ou "X meses de [nome do evento]"
                 if (evento.tipo === "outro") {
                   if (tempo.anos > 0) {
                     textoTempo = `${tempo.anos} ${tempo.anos === 1 ? "ano" : "anos"} de ${evento.nome}`;
@@ -116,14 +130,18 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
                 <>
                   <Text>📅 {dataFormatada}</Text>
                   {textoTempo !== "" && (
-                    <Text style={{ marginTop: 4 }}>
-                      ❤️ {textoTempo}
+                    <Text>
+                      {evento.icone ||
+                        (evento.tipo === "aniversario" && "🎂") ||
+                        (evento.tipo === "casamento" && "💍") ||
+                        (evento.tipo === "outro" && "📌") ||
+                        "❤️"} {textoTempo}
                     </Text>
                   )}
                   {diasFaltando === 0 ? (
-                    <Text>🔥 É HOJE</Text>
+                    <Text style={{ color: '#FF3B30', fontWeight: 'bold' }}>🔥 É HOJE</Text>
                   ) : diasFaltando === 1 ? (
-                    <Text>⏰ É amanhã</Text>
+                    <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>⏰ É amanhã</Text>
                   ) : (
                     <Text>⏰ Faltam {diasFaltando} dias</Text>
                   )}
@@ -143,6 +161,8 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
                 inicio.setHours(0, 0, 0, 0);
                 fim.setHours(0, 0, 0, 0);
                 hoje.setHours(0, 0, 0, 0);
+
+                const financiamentoFinalizado = hoje > fim;
 
                 const totalParcelas =
                   (fim.getFullYear() - inicio.getFullYear()) * 12 +
@@ -175,17 +195,35 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
                       ❌ {parcelasRestantes} parcelas restantes
                     </Text>
 
+                    {evento.valor && (
+                      <Text>💰 Parcela: R$ {evento.valor}</Text>
+                    )}
+
                     {(() => {
                       const dias = diasAteProximoVencimento(diaVencimento);
 
                       if (dias === 0) {
-                        return <Text>🔴 Vence HOJE</Text>;
+                        return <Text style={{ color: '#FF3B30', fontWeight: 'bold' }}>🔴 Vence HOJE</Text>;
                       } else if (dias === 1) {
-                        return <Text>🟠 Vence amanhã</Text>;
+                        return <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>🟠 Vence amanhã</Text>;
                       } else {
                         return <Text>⏰ Vence em {dias} dias</Text>;
                       }
                     })()}
+
+                    {financiamentoFinalizado && (
+                      <Text
+                            style={{
+                              marginTop: 5,
+                              backgroundColor: '#e8e9eb',
+                              padding: 10,
+                              borderRadius: 8,
+                              textAlign: 'center'
+                            }}
+                          >
+                        ✅ Financiamento finalizado! 🏁
+                      </Text>
+                    )}
                   </>
                 );
               })()}
@@ -194,20 +232,176 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
             {evento.tipo === "conta_mensal" && (
               <>
                 <Text>📆 Vencimento: dia {evento.diaVencimento}</Text>
-                <Text>💰 Valor: R$ {evento.valor}</Text>
+                <Text>💰 Valor estimado: R$ {evento.valor}</Text>
                 {(() => {
                   const dias = diasAteProximoVencimento(Number(evento.diaVencimento));
 
                   if (dias === 0) {
-                    return <Text>🔴 Vence HOJE</Text>;
+                    return <Text style={{ color: '#FF3B30', fontWeight: 'bold' }}>🔴 Vence HOJE</Text>;
                   } else if (dias === 1) {
-                    return <Text>🟠 Vence amanhã</Text>;
+                    return <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>🟠 Vence amanhã</Text>;
                   } else {
                     return <Text>⏰ Vence em {dias} dias</Text>;
                   }
                 })()}
               </>
             )}
+           
+            {/* 🔄 CICLO */}
+            {evento.tipo === "ciclo" && (
+              <>
+                {evento.apelido && (                  
+                    <Text>🤫 Apelido discreto: {evento.apelido}</Text>                  
+                )}
+
+                {/* Dados adicionais */}
+                <Text>📅 Última ocorrência: {evento.dataUltimaOcorrencia 
+                    ? new Date(evento.dataUltimaOcorrencia).toLocaleDateString("pt-BR") 
+                    : "Não informada"}
+                </Text>
+
+                <Text>🔄 Ciclo: {evento.duracaoCiclo ? `${evento.duracaoCiclo} dias` : "Não informada"}
+                </Text>
+
+                <Text>⏳ Período: {evento.duracaoPeriodo ? `${evento.duracaoPeriodo} dias` : "Não informada"}
+                </Text>
+                
+                {/* Texto dinâmico principal - igual aos outros tipos */}
+                {(() => {
+                  if (!evento.dataUltimaOcorrencia || !evento.duracaoCiclo) {
+                    return <Text>Dados do ciclo incompletos</Text>;
+                  }
+
+                  const hoje = new Date();
+                  hoje.setHours(0,0,0,0);
+
+                  const dataUltima = new Date(evento.dataUltimaOcorrencia);
+                  dataUltima.setHours(0,0,0,0);
+
+                  // quantos dias passaram desde a última ocorrência
+                  const diasDesdeUltima = Math.floor(
+                    (hoje.getTime() - dataUltima.getTime()) / (1000 * 60 * 60 * 24)
+                  );
+                  
+                  if (diasDesdeUltima < 0) {
+                    return (
+                      <Text>
+                        ⏰ Começa em {Math.abs(diasDesdeUltima)} dias
+                      </Text>
+                    );
+                  }
+                  // quantos ciclos completos já passaram
+                  const ciclosPassados = Math.floor(diasDesdeUltima / evento.duracaoCiclo);
+
+                  // recalcula a última ocorrência real
+                  const ultimaReal = new Date(dataUltima);
+                  if (ciclosPassados > 0) {
+                    ultimaReal.setDate(
+                      ultimaReal.getDate() + ciclosPassados * evento.duracaoCiclo
+                    );
+                  }
+
+                  // próxima ocorrência
+                  const dataProxima = new Date(ultimaReal);
+                  dataProxima.setDate(dataProxima.getDate() + evento.duracaoCiclo);
+
+                  // dias restantes
+                  const diasParaProximo = Math.floor(
+                    (dataProxima.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24)
+                  );
+
+                  // dia atual dentro do ciclo
+                  const diaAtualCiclo = ((diasDesdeUltima % evento.duracaoCiclo) + evento.duracaoCiclo) % evento.duracaoCiclo;                  
+
+                  let textoPrincipal = "";
+                  let emoji = "";
+
+                  if (diasParaProximo === evento.duracaoCiclo) {
+                    emoji = "🔥";
+                    textoPrincipal = "Começa HOJE";
+                  } 
+                  else if (diasParaProximo === 1) {
+                    emoji = "⏰";
+                    textoPrincipal = "Começa amanhã";
+                  } 
+                  else {
+                    emoji = "⏰";
+                    textoPrincipal = `Próximo em ${diasParaProximo} dias`;
+                  }
+
+                  return (
+                    <>
+                      <Text
+                        style={[
+                          (diaAtualCiclo === 0 || diasParaProximo === 1) && {
+                            color: diaAtualCiclo === 0 ? '#FF3B30' : '#FF9500',
+                            fontWeight: 'bold'
+                          }
+                        ]}
+                      >
+                        {emoji} {textoPrincipal}
+                      </Text>
+
+                      {/* Mostrar fase do ciclo ou dia do período */}
+                      {evento.duracaoPeriodo && evento.duracaoCiclo && (
+                        <>
+                          <Text
+                            style={{
+                              marginTop: 5,
+                              backgroundColor: '#f5dfdf',
+                              padding: 10,
+                              borderRadius: 8,
+                              textAlign: 'center'
+                            }}
+                          >
+                            {(() => {
+
+                              // 🩸 PERÍODO
+                              if (diaAtualCiclo < evento.duracaoPeriodo) {
+                                if (diaAtualCiclo + 1 === evento.duracaoPeriodo) {
+                                  return `🔴 Último dia (${diaAtualCiclo + 1} de ${evento.duracaoPeriodo})`;
+                                }
+                                return `🩸 Dia ${diaAtualCiclo + 1} de ${evento.duracaoPeriodo}`;
+                              }
+
+                              // 🌿 FASE FOLICULAR
+                              if (diaAtualCiclo < evento.duracaoCiclo - 16) {
+                                return "🌿 Fase folicular";
+                              }
+
+                              // 🌸 FASE FÉRTIL
+                              if (diaAtualCiclo >= evento.duracaoCiclo - 16 && diaAtualCiclo < evento.duracaoCiclo - 14) {
+                                return "🌸 Janela fértil";
+                              }
+
+                              // 🥚 OVULAÇÃO
+                              if (diaAtualCiclo === evento.duracaoCiclo - 14) {
+                                return "🥚 Ovulação provável";
+                              }
+
+                              // 🌙 FASE LÚTEA
+                              return "🌙 Fase lútea";
+
+                            })()}
+                          </Text>
+
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              color: "#888",
+                              textAlign: "right",
+                              marginTop: 3
+                            }}
+                          >
+                            ⚠️ Previsão baseada na média do ciclo
+                          </Text>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}           
+              </>
+            )}      
 
             {/* OBSERVAÇÕES */}
             {evento.observacoes ? (
@@ -216,6 +410,19 @@ export default function EventoModal({ visible, onClose, evento, onEdit, onDelete
               </View>
             ) : (
               <Text style={styles.semObs}>Sem observações</Text>
+            )}
+
+            {/* BOTÃO WHATSAPP - apenas para aniversários */}
+            {evento.tipo === "aniversario" && evento.data &&
+            diasAteProximaData(evento.data) === 0 && (
+              <TouchableOpacity
+                style={styles.botaoWhatsapp}
+                onPress={enviarMensagem}
+              >
+                <Text style={styles.botaoWhatsappTexto}>
+                  💬 Enviar mensagem de aniversário
+                </Text>
+              </TouchableOpacity>
             )}
 
           <View style={styles.actions}>
@@ -313,5 +520,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     marginHorizontal: 5,
-  },   
+  },  
+  botaoWhatsapp: {
+    backgroundColor: "#25D366",
+    padding: 12,
+    borderRadius: 8,
+    alignItems: "center",
+    marginTop: 15,
+  },
+
+  botaoWhatsappTexto: {
+    color: "#fff",
+    fontWeight: "bold",
+  },
 });
